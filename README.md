@@ -10,6 +10,7 @@ the SDK does the rest.
 |---|---|
 | Python | [bindings/python/packetmux/README.md](bindings/python/packetmux/README.md) |
 | TypeScript | [bindings/js/README.md](bindings/js/README.md) |
+| C++ | [bindings/cpp/README.md](bindings/cpp/README.md) |
 
 Each binding has a complete client and server in its `example/` folder.
 
@@ -48,7 +49,7 @@ Options: `--build-type Debug|Release|RelWithDebInfo|MinSizeRel` (default `Releas
 To run the tests:
 
 ```sh
-# C++, including the conformance suite
+# C++ core and SDK, including the conformance suite
 cmake -S . -B build/tests
 cmake --build build/tests --parallel
 ctest --test-dir build/tests
