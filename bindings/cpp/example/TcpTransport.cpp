@@ -6,6 +6,7 @@
 #include <utility>
 
 #ifdef _WIN32
+#define NOMINMAX  // or windows.h breaks std::min
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #else
