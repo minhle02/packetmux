@@ -17,7 +17,7 @@ namespace packetmux::sdk {
 
 /**
  * Whole messages over a TCP connection: each one goes after its size, as 4
- * bytes, big-endian. Blocking socket calls stay on two threads of its own, and
+ * bytes, big-endian. Two threads of its own wait on the socket, and
  * PushTransport brings what they receive to the loop.
  *
  * It is an example. It has no TLS, so do not use it across a network as it is.
@@ -47,23 +47,28 @@ class TcpTransport final : public PushTransport {
   void closeSource() override;
 
  private:
+  // Starts connecting. Returns false if that fails at once.
   using Connector = std::function<bool(Socket)>;
 
   TcpTransport(EventLoop& i_loop, const Socket i_socket);
   void start(const Connector& i_connector);
   void receiveAll(const Connector& i_connector);
   void sendAll();
+  // Waits until the socket is ready, or has failed. Returns false once stop()
+  // has been called.
+  bool waitUntilReady(const int16_t i_events) const;
+  bool finishConnecting() const;
   bool receiveExactly(uint8_t* const o_data, const size_t i_size) const;
   bool sendExactly(const Bytes& i_data) const;
   void stop();
 
   const Socket m_socket;
   std::atomic<size_t> m_buffered = 0U;
-  std::mutex m_mutex;  // guards the three below
+  std::mutex m_mutex;  // guards changes to the four below
   std::condition_variable m_wake;
   std::deque<Bytes> m_queue;
   bool m_connected = false;
-  bool m_stopping = false;
+  std::atomic<bool> m_stopping = false;  // also read while waiting
   std::thread m_receiver;
   std::thread m_sender;
 };

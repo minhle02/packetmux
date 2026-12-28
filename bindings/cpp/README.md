@@ -65,7 +65,7 @@ If your connection calls back, usually from its own thread, derive from `PushTra
 | `handleClose(reason)` | Any thread | The connection has closed |
 | `handleBufferLow()` | Any thread | Optional. The send buffer has drained |
 
-[example/TcpTransport.cpp](example/TcpTransport.cpp) does this with blocking sockets on two threads. If
+[example/TcpTransport.cpp](example/TcpTransport.cpp) does this with a socket and two threads. If
 your connection already works with coroutines on the loop, derive from `Transport` instead.
 
 `maxMessageSize()` is 1 MiB unless you override it, and must be at least 32 773 with the default limits.

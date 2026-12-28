@@ -15,4 +15,5 @@ target_compile_definitions(packetmux_sdk_tests PRIVATE
 )
 
 include(GoogleTest)
-gtest_discover_tests(packetmux_sdk_tests)
+# A task that never wakes hangs its test, so each one has a limit.
+gtest_discover_tests(packetmux_sdk_tests PROPERTIES TIMEOUT 60)

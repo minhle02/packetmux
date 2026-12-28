@@ -11,8 +11,11 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <errno.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
@@ -22,6 +25,7 @@ namespace {
 
 constexpr size_t PREFIX_SIZE = 4U;
 constexpr size_t MAX_CALL_SIZE = 1U << 20U;
+constexpr int32_t STOP_CHECK_MS = 20;
 
 #ifdef _WIN32
 
@@ -44,6 +48,15 @@ class Winsock {
 void startSockets() { static const Winsock WINSOCK; }
 void closeSocket(const TcpTransport::Socket i_socket) { closesocket(i_socket); }
 
+void setNonBlocking(const TcpTransport::Socket i_socket) {
+  u_long nonBlocking = 1U;
+  ioctlsocket(i_socket, FIONBIO, &nonBlocking);
+}
+bool mustWait() { return WSAGetLastError() == WSAEWOULDBLOCK; }
+int32_t waitForSocket(pollfd* const o_entry) {
+  return WSAPoll(o_entry, 1U, STOP_CHECK_MS);
+}
+
 #else
 
 constexpr int32_t SHUTDOWN_BOTH = SHUT_RDWR;
@@ -56,6 +69,18 @@ constexpr TcpTransport::Socket NO_SOCKET = -1;
 
 void startSockets() {}
 void closeSocket(const TcpTransport::Socket i_socket) { ::close(i_socket); }
+
+void setNonBlocking(const TcpTransport::Socket i_socket) {
+  int32_t nonBlocking = 1;
+  ioctl(i_socket, FIONBIO, &nonBlocking);
+}
+bool mustWait() {
+  return errno == EINPROGRESS || errno == EAGAIN || errno == EWOULDBLOCK ||
+         errno == EINTR;
+}
+int32_t waitForSocket(pollfd* const o_entry) {
+  return ::poll(o_entry, 1U, STOP_CHECK_MS);
+}
 
 #endif
 
@@ -94,7 +119,8 @@ std::shared_ptr<TcpTransport> TcpTransport::connect(
       new TcpTransport(i_loop, openSocket()));
   transport->start([address](const Socket i_socket) {
     return ::connect(i_socket, reinterpret_cast<const sockaddr*>(&address),
-                     sizeof(address)) == 0;
+                     sizeof(address)) == 0 ||
+           mustWait();
   });
   return transport;
 }
@@ -109,6 +135,7 @@ std::shared_ptr<TcpTransport> TcpTransport::adopt(EventLoop& i_loop,
 
 TcpTransport::TcpTransport(EventLoop& i_loop, const Socket i_socket)
     : PushTransport(i_loop), m_socket(i_socket) {
+  setNonBlocking(m_socket);
   setOption(m_socket, IPPROTO_TCP, TCP_NODELAY);
 #ifdef SO_NOSIGPIPE
   setOption(m_socket, SOL_SOCKET, SO_NOSIGPIPE);
@@ -133,10 +160,10 @@ void TcpTransport::stop() {
     m_stopping = true;
   }
   m_wake.notify_all();
-  ::shutdown(m_socket, SHUTDOWN_BOTH);  // ends any blocking call
   if (m_receiver.joinable()) {
     m_receiver.join();
     m_sender.join();
+    ::shutdown(m_socket, SHUTDOWN_BOTH);  // tells the peer
   }
 }
 
@@ -150,7 +177,7 @@ void TcpTransport::sendMessage(Bytes i_message) {
 }
 
 void TcpTransport::receiveAll(const Connector& i_connector) {
-  if (!i_connector(m_socket)) {
+  if (!i_connector(m_socket) || !finishConnecting()) {
     handleClose("cannot connect");
     return;
   }
@@ -211,10 +238,39 @@ void TcpTransport::sendAll() {
   }
 }
 
+// No call on the socket blocks. A thread cannot reliably interrupt a blocking
+// call in another one: on Windows, shutdown() leaves recv() waiting for
+// minutes.
+bool TcpTransport::waitUntilReady(const int16_t i_events) const {
+  while (!m_stopping) {
+    pollfd entry{};
+    entry.fd = m_socket;
+    entry.events = i_events;
+    if (waitForSocket(&entry) > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool TcpTransport::finishConnecting() const {
+  if (!waitUntilReady(POLLOUT)) {
+    return false;
+  }
+  int32_t error = 0;
+  socklen_t size = sizeof(error);
+  return getsockopt(m_socket, SOL_SOCKET, SO_ERROR,
+                    reinterpret_cast<char*>(&error), &size) == 0 &&
+         error == 0;
+}
+
 bool TcpTransport::receiveExactly(uint8_t* const o_data,
                                   const size_t i_size) const {
   size_t received = 0U;
   while (received < i_size) {
+    if (!waitUntilReady(POLLIN)) {
+      return false;
+    }
     const size_t piece = std::min(i_size - received, MAX_CALL_SIZE);
 #ifdef _WIN32
     const auto count =
@@ -223,6 +279,9 @@ bool TcpTransport::receiveExactly(uint8_t* const o_data,
 #else
     const auto count = ::recv(m_socket, o_data + received, piece, 0);
 #endif
+    if (count < 0 && mustWait()) {
+      continue;
+    }
     if (count <= 0) {
       return false;
     }
@@ -234,6 +293,9 @@ bool TcpTransport::receiveExactly(uint8_t* const o_data,
 bool TcpTransport::sendExactly(const Bytes& i_data) const {
   size_t sent = 0U;
   while (sent < i_data.size()) {
+    if (!waitUntilReady(POLLOUT)) {
+      return false;
+    }
     const size_t piece = std::min(i_data.size() - sent, MAX_CALL_SIZE);
 #ifdef _WIN32
     const auto count =
@@ -243,6 +305,9 @@ bool TcpTransport::sendExactly(const Bytes& i_data) const {
     const auto count =
         ::send(m_socket, i_data.data() + sent, piece, SEND_FLAGS);
 #endif
+    if (count < 0 && mustWait()) {
+      continue;
+    }
     if (count <= 0) {
       return false;
     }
