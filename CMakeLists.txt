@@ -10,6 +10,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BUILD_SHARED_LIBS "Build shared libraries instead of static" OFF)
 option(PACKETMUX_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+option(PACKETMUX_BUILD_SDK "Build the C++ SDK in bindings/cpp" ON)
 option(PACKETMUX_NO_EXCEPTIONS "Build the library without exceptions and RTTI" ON)
 option(PACKETMUX_WERROR "Treat warnings as errors" OFF)
 
@@ -118,4 +119,10 @@ endif()
 if(PACKETMUX_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+# Not with a shared library, which exports only the C ABI. Not for WebAssembly,
+# which has the JS SDK.
+if(PACKETMUX_BUILD_SDK AND NOT BUILD_SHARED_LIBS AND NOT EMSCRIPTEN)
+    add_subdirectory(bindings/cpp)
 endif()

@@ -10,6 +10,7 @@ the SDK does the rest.
 |---|---|
 | Python | [bindings/python/packetmux/README.md](bindings/python/packetmux/README.md) |
 | TypeScript | [bindings/js/README.md](bindings/js/README.md) |
+| C++ | [bindings/cpp/README.md](bindings/cpp/README.md) |
 
 Each binding has a complete client and server in its `example/` folder.
 
@@ -48,7 +49,7 @@ Options: `--build-type Debug|Release|RelWithDebInfo|MinSizeRel` (default `Releas
 To run the tests:
 
 ```sh
-# C++, including the conformance suite
+# C++ core and SDK, including the conformance suite
 cmake -S . -B build/tests
 cmake --build build/tests --parallel
 ctest --test-dir build/tests
@@ -63,8 +64,8 @@ ctest --test-dir build/tests
 ## How to install a package
 
 Packages are on the [Releases page](https://github.com/minhle02/packetmux/releases). A wheel contains
-native code, so there is one per platform: Linux x64 and arm64, macOS arm64, and Windows x64. To use a
-package you built yourself:
+native code, so there is one per platform: Linux x64 and arm64, and Windows x64. On macOS, build the
+wheel yourself with `uv run scripts/build.py wheel`. To use a package you built yourself:
 
 ```sh
 pip install build/packages/packetmux-0.3.0-py3-none-macosx_11_0_arm64.whl

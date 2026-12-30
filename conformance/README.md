@@ -12,7 +12,7 @@ language writes one small runner. Passing them is what "conforms" means.
 | transport | `transport/checks.json` | Any `Transport` | Named checks |
 
 Runners exist in `tests/ConformanceTest.cpp`, `tests/GoldenVectorsTest.cpp`,
-`bindings/python/packetmux/tests/` and `bindings/js/test/`. Copy the closest one.
+`bindings/python/packetmux/tests/`, `bindings/js/test/` and `bindings/cpp/tests/`. Copy the closest one.
 
 ## Rules for a runner
 
