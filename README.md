@@ -64,8 +64,8 @@ ctest --test-dir build/tests
 ## How to install a package
 
 Packages are on the [Releases page](https://github.com/minhle02/packetmux/releases). A wheel contains
-native code, so there is one per platform: Linux x64 and arm64, macOS arm64, and Windows x64. To use a
-package you built yourself:
+native code, so there is one per platform: Linux x64 and arm64, and Windows x64. On macOS, build the
+wheel yourself with `uv run scripts/build.py wheel`. To use a package you built yourself:
 
 ```sh
 pip install build/packages/packetmux-0.3.0-py3-none-macosx_11_0_arm64.whl
