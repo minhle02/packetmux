@@ -1,6 +1,6 @@
 [project]
 name = "packetmux"
-version = "0.3.0"
+version = "0.4.0"
 description = "Many byte streams over one connection, with a session that survives reconnects"
 readme = "README.md"
 license = "MIT"

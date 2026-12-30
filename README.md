@@ -68,15 +68,15 @@ native code, so there is one per platform: Linux x64 and arm64, and Windows x64.
 wheel yourself with `uv run scripts/build.py wheel`. To use a package you built yourself:
 
 ```sh
-pip install build/packages/packetmux-0.3.0-py3-none-macosx_11_0_arm64.whl
-npm install build/packages/packetmux-0.3.0.tgz
+pip install build/packages/packetmux-0.4.0-py3-none-macosx_11_0_arm64.whl
+npm install build/packages/packetmux-0.4.0.tgz
 ```
 
 In a `pyproject.toml`:
 
 ```toml
 [project]
-dependencies = ["packetmux @ file:///path/to/packetmux-0.3.0-py3-none-macosx_11_0_arm64.whl"]
+dependencies = ["packetmux @ file:///path/to/packetmux-0.4.0-py3-none-macosx_11_0_arm64.whl"]
 ```
 
 To run a binding from this repository instead, as the tests do, build its `macos` or `wasm` target. The
